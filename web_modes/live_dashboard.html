@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Live Video Dashboard (No Save)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+<style>
+  body { background: #090d16; color: #fff; font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+  img { max-width: 90%; width: 480px; border-radius: 12px; border: 2px solid #22c55e; background: #000; }
+</style>
+</head>
+<body>
+  <h2>Dashboard - Live Video Only (Not Saved)</h2>
+  <img id="feed" alt="Waiting for live stream...">
+  <p id="ts"></p>
+  <script>
+    const socket = io();
+    socket.on("stream_frame", d => {
+      document.getElementById("feed").src = d.frame;
+      document.getElementById("ts").textContent = "Live Time: " + d.time;
+    });
+  </script>
+</body>
+</html>
+

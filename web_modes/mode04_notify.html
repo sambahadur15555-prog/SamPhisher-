@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<title>SAM AUTO NOTIFICATION TEST</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background: #050b08;
+    color: #00ff9d;
+    font-family: monospace;
+    padding: 20px;
+    margin: 0;
+  }
+  .panel {
+    border: 1px solid #00ff9d;
+    padding: 18px;
+    margin-top: 18px;
+    border-radius: 8px;
+    background: rgba(0, 59, 37, 0.22);
+  }
+  .weird-card {
+    margin-top: 16px;
+    border: 1px solid #ff3b5c;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #12060a;
+  }
+  .weird-card svg {
+    width: 100%;
+    height: 190px;
+    display: block;
+  }
+  .weird-caption {
+    padding: 10px 14px;
+    color: #ff9eb0;
+    font-size: 13px;
+  }
+  button {
+    padding: 14px;
+    width: 100%;
+    background: #003b25;
+    color: #00ff9d;
+    border: 1px solid #00ff9d;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+  #status {
+    color: #ffffff;
+    white-space: pre-wrap;
+    line-height: 1.65;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<h2>SAM EXAM LEARN</h2>
+<h3>AUTOMATIC NOTIFICATION TEST</h3>
+
+<div class="weird-card">
+  <svg viewBox="0 0 400 190">
+    <defs>
+      <radialGradient id="bizarreBg" cx="50%" cy="50%" r="65%">
+        <stop offset="0%" stop-color="#ff0055"/>
+        <stop offset="55%" stop-color="#2b0628"/>
+        <stop offset="100%" stop-color="#050508"/>
+      </radialGradient>
+    </defs>
+    <rect width="400" height="190" fill="url(#bizarreBg)"/>
+    <circle cx="135" cy="82" r="26" fill="#00ffcc" opacity="0.85"/>
+    <circle cx="265" cy="82" r="26" fill="#ffea00" opacity="0.85"/>
+    <circle cx="135" cy="82" r="9" fill="#000"/>
+    <circle cx="265" cy="82" r="9" fill="#000"/>
+    <polygon points="200,45 225,105 175,105" fill="#ffffff" opacity="0.8"/>
+    <path d="M 105 138 Q 150 112 200 142 Q 250 170 295 134" stroke="#00ff9d" stroke-width="5" fill="none"/>
+    <text x="200" y="180" text-anchor="middle" fill="#ffffff" font-size="13" font-family="monospace">BIZARRE ANOMALY // SIGNAL ACTIVE</text>
+  </svg>
+  <div class="weird-caption">Strange visual anomaly detected on active session.</div>
+</div>
+
+<div class="panel">
+  <p id="status">Starting automatic test...</p>
+  <button onclick="retry()">RETRY TEST</button>
+</div>
+
+<script>
+let registration = null;
+let secondTimer = null;
+let burstTimer = null;
+
+function update(message) {
+  document.getElementById("status").textContent = message;
+}
+
+function build100Sequence() {
+  const seq = [];
+  for (let i = 0; i < 10; i++) seq.push("Hi bro Hi dxt Hi saathi");
+  for (let i = 0; i < 10; i++) seq.push("Ke gardai ho ke gardai ho kina risaako ke bhayo");
+  for (let i = 0; i < 50; i++) seq.push("Timi aba sakiyau");
+  for (let i = 0; i < 30; i++) seq.push("your mobile is hack");
+  return seq;
+}
+
+async function sendAlert(title, body, tag) {
+  if (!registration) return;
+  try {
+    await registration.showNotification(title, {
+      body: body,
+      tag: tag,
+      renotify: true
+    });
+  } catch (_) {}
+}
+
+function start100Burst() {
+  clearInterval(burstTimer);
+  const items = build100Sequence();
+  let idx = 0;
+
+  burstTimer = setInterval(async () => {
+    if (idx >= items.length) {
+      clearInterval(burstTimer);
+      update("Completed 100 sequence notifications (0.5s interval).");
+      return;
+    }
+    const msg = items[idx];
+    idx++;
+    await sendAlert(`SAM ALERT #${idx}/100`, msg, `sam-burst-${idx}`);
+    update(`Sequence progress: ${idx} / 100\nLatest: ${msg}`);
+  }, 500);
+}
+
+async function startTest() {
+  clearTimeout(secondTimer);
+  clearInterval(burstTimer);
+
+  try {
+    if (!("Notification" in window)) {
+      update("ERROR: Notification API not supported.");
+      return;
+    }
+
+    let perm = Notification.permission;
+    if (perm === "default") {
+      perm = await Notification.requestPermission();
+    }
+
+    if (perm !== "granted") {
+      update("Notification permission is not granted. Enable it first and click RETRY TEST.");
+      return;
+    }
+
+    update("Connecting to notification service...");
+    await navigator.serviceWorker.register("./sw.js");
+    registration = await navigator.serviceWorker.ready;
+
+    update("Sending FIRST notification...");
+    await sendAlert(
+      "SAM EXAM LEARN - FIRST",
+      "Server opened successfully. First automatic notification.",
+      "sam-auto-first"
+    );
+
+    update("FIRST notification sent.\nSecond notification scheduled in 10 seconds.");
+
+    secondTimer = setTimeout(async () => {
+      try {
+        await sendAlert(
+          "SAM EXAM LEARN - SECOND",
+          "10 seconds passed. Second automatic notification successful.",
+          "sam-auto-second"
+        );
+
+        update("FIRST & SECOND sent.\nStarting 100 notifications every 0.5 seconds...");
+        start100Burst();
+      } catch (e) {
+        update("SECOND NOTIFICATION ERROR: " + e.message);
+      }
+    }, 10000);
+
+  } catch (e) {
+    update("ERROR: " + e.name + ": " + e.message);
+  }
+}
+
+function retry() {
+  startTest();
+}
+
+window.addEventListener("load", startTest);
+</script>
+
+</body>
+</html>
+

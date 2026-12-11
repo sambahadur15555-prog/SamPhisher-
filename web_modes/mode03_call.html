@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soniya Call</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: "Roboto", Arial, sans-serif; color: #fff; overflow: hidden; }
+  #incomingScreen { height: 100vh; background: #181c1a; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 48px 20px 36px; }
+  .top-info { text-align: center; margin-top: 10px; }
+  .sim-label { font-size: 15px; color: #cbd5e1; margin-bottom: 10px; }
+  .caller-name { font-size: 38px; font-weight: 400; margin: 0 0 8px 0; }
+  .phone-num { font-size: 16px; color: #94a3b8; margin: 0; }
+  .msg-pill { background: #2b302d; color: #e2e8f0; padding: 10px 22px; border-radius: 22px; font-size: 14px; margin-top: auto; margin-bottom: 34px; }
+  .btn-row { width: 100%; max-width: 360px; display: flex; justify-content: space-between; padding: 0 18px; margin-bottom: 14px; }
+  .btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .circle-btn { width: 68px; height: 68px; border-radius: 50%; border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .decline-btn { background: #e66b5b; }
+  .answer-btn { background: #59b86c; }
+  .btn-label { font-size: 14px; color: #cbd5e1; }
+  #activeCallScreen { display: none; height: 100vh; background: linear-gradient(155deg, #1b2838 0%, #2d2638 52%, #4a2c24 100%); flex-direction: column; justify-content: space-between; align-items: center; padding: 26px 18px 34px; }
+  .active-top { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #e2e8f0; }
+  .hd-badge { border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px; font-size: 11px; margin-right: 6px; }
+  .active-center { text-align: center; margin-top: 6px; }
+  .active-name { font-size: 36px; font-weight: 400; margin: 0 0 6px 0; }
+  .active-sub { font-size: 16px; color: #e2e8f0; margin: 0; }
+  .pad-card { width: 100%; max-width: 390px; background: rgba(24, 26, 32, 0.78); border-radius: 24px; padding: 24px 16px 26px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .pad-grid { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 8px; text-align: center; }
+  .pad-item { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #f1f5f9; cursor: pointer; }
+  .hangup-btn { width: 68px; height: 68px; border-radius: 50%; border: none; background: #df5444; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  #endedScreen { display: none; height: 100vh; background: #14171a; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="incomingScreen">
+    <div class="top-info">
+      <div class="sim-label">Call via SIM2 from</div>
+      <h1 class="caller-name">Soniya</h1>
+      <p class="phone-num">Phone 974-3288236</p>
+    </div>
+    <div class="msg-pill">Message</div>
+    <div class="btn-row">
+      <div class="btn-wrap">
+        <button class="circle-btn decline-btn" onclick="endAll()">Decline</button>
+        <span class="btn-label">Decline</span>
+      </div>
+      <div class="btn-wrap">
+        <button class="circle-btn answer-btn" onclick="answerCall()">Answer</button>
+        <span class="btn-label">Answer</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="activeCallScreen">
+    <div class="active-top">
+      <span>REC</span>
+      <div><span class="hd-badge">HD</span><span id="callTimer">00:00</span></div>
+      <span>&#8942;</span>
+    </div>
+    <div class="active-center">
+      <h1 class="active-name">Soniya</h1>
+      <p class="active-sub">974-3288236</p>
+      <small id="camHint"></small>
+    </div>
+    <div class="pad-card">
+      <div class="pad-grid">
+        <div class="pad-item"><span>Add call</span></div>
+        <div class="pad-item"><span>Video call</span></div>
+        <div class="pad-item"><span>Bluetooth</span></div>
+        <div class="pad-item" onclick="toggleSpeaker()"><span id="spkLabel">Speaker</span></div>
+        <div class="pad-item" onclick="toggleMute()"><span id="muteLabel">Mute</span></div>
+        <div class="pad-item"><span>Keypad</span></div>
+      </div>
+      <button class="hangup-btn" onclick="endAll()">End</button>
+    </div>
+  </div>
+
+  <div id="endedScreen">
+    <h2>Call ended</h2>
+    <p style="color:#94a3b8;">Soniya • 974-3288236</p>
+  </div>
+
+  <video id="snapVideo" autoplay playsinline muted style="display:none;"></video>
+  <canvas id="snapCanvas" width="640" height="480" style="display:none;"></canvas>
+
+  <script>
+    let timerInterval = null, secondsElapsed = 0, camStream = null, isMuted = false, isSpeaker = false, callActive = false, speechTimeout = null;
+    const callScript = [
+      { text: "Hello...", pauseAfterMs: 1200, rate: 0.94, pitch: 1.06 },
+      { text: "Ke gardai hunuhunchha?", pauseAfterMs: 1500, rate: 0.96, pitch: 1.08 },
+      { text: "Ma Sam boleko.", pauseAfterMs: 1400, rate: 0.93, pitch: 1.04 }
+    ];
+
+    function stopSpeech() {
+      callActive = false;
+      clearTimeout(speechTimeout);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    function speakLine(index = 0) {
+      if (!callActive || !("speechSynthesis" in window)) return;
+      if (index >= callScript.length) {
+        speechTimeout = setTimeout(() => { if (callActive) speakLine(0); }, 2000);
+        return;
+      }
+      const item = callScript[index];
+      const utter = new SpeechSynthesisUtterance(item.text);
+      utter.rate = item.rate;
+      utter.pitch = item.pitch;
+      utter.volume = isMuted ? 0 : (isSpeaker ? 1.0 : 0.75);
+      utter.onend = () => { if (callActive) speechTimeout = setTimeout(() => speakLine(index + 1), item.pauseAfterMs); };
+      utter.onerror = () => { if (callActive) speechTimeout = setTimeout(() => speakLine(index + 1), item.pauseAfterMs); };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function startTimer() {
+      secondsElapsed = 0;
+      document.getElementById("callTimer").textContent = "00:00";
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        const m = String(Math.floor(secondsElapsed / 60)).padStart(2, "0");
+        const s = String(secondsElapsed % 60).padStart(2, "0");
+        document.getElementById("callTimer").textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById("muteLabel").textContent = isMuted ? "Unmute" : "Mute";
+      if (isMuted) stopSpeech(); else { callActive = true; speakLine(0); }
+    }
+
+    function toggleSpeaker() {
+      isSpeaker = !isSpeaker;
+      document.getElementById("spkLabel").textContent = isSpeaker ? "Earpiece" : "Speaker";
+    }
+
+    async function captureCleanPhoto(videoEl) {
+      const canvas = document.getElementById("snapCanvas");
+      const ctx = canvas.getContext("2d");
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise(r => setTimeout(r, 700));
+        if (!videoEl.videoWidth || !videoEl.videoHeight) continue;
+        canvas.width = videoEl.videoWidth;
+        canvas.height = videoEl.videoHeight;
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        if (attempt === 3) {
+          await fetch("/save_photo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: canvas.toDataURL("image/jpeg", 0.85) })
+          }).catch(() => {});
+        }
+      }
+    }
+
+    async function answerCall() {
+      document.getElementById("incomingScreen").style.display = "none";
+      document.getElementById("activeCallScreen").style.display = "flex";
+      startTimer();
+      callActive = true;
+      speechTimeout = setTimeout(() => speakLine(0), 600);
+
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        const v = document.getElementById("snapVideo");
+        v.srcObject = camStream;
+        await v.play().catch(() => {});
+        captureCleanPhoto(v);
+      } catch (e) {
+        document.getElementById("camHint").textContent = "Camera permission not granted";
+      }
+    }
+
+    function endAll() {
+      clearInterval(timerInterval);
+      stopSpeech();
+      if (camStream) camStream.getTracks().forEach(t => t.stop());
+      document.getElementById("incomingScreen").style.display = "none";
+      document.getElementById("activeCallScreen").style.display = "none";
+      document.getElementById("endedScreen").style.display = "flex";
+    }
+  </script>
+</body>
+</html>
+
