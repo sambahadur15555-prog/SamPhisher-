@@ -1,8 +1,3 @@
----
-
-### ३. `installed.sh` (Main Root मा)
-
-```bash
 #!/bin/bash
 
 echo "[+] Please wait..."
