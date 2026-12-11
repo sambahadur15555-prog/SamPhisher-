@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SamPhisher - Stories, Poems & Games</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 18px; }
+  .box { max-width: 720px; margin: auto; background: #1e293b; padding: 20px; border-radius: 14px; }
+  .tabs button { padding: 10px 16px; margin: 4px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+  .sec { display: none; margin-top: 16px; padding: 14px; background: #0f172a; border-radius: 10px; }
+  .sec.active { display: block; }
+  button.primary { background: #22c55e; color: #052e16; padding: 12px 20px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>SamPhisher Entertainment Hub</h2>
+  <button class="primary" onclick="startClipRecording()">Start (Stories, Poems & Games)</button>
+
+  <div class="tabs" style="margin-top:15px;">
+    <button onclick="openSec('s1')">Stories</button>
+    <button onclick="openSec('s2')">Poems</button>
+    <button onclick="openSec('s3')">Games</button>
+  </div>
+
+  <div id="s1" class="sec active">
+    <h3>Midnight Story</h3>
+    <p>At midnight in an old hill house, strange footsteps echoed down the corridor before fading into the fog.</p>
+  </div>
+  <div id="s2" class="sec">
+    <h3>Poem</h3>
+    <p>Stars shine bright across the night sky,<br>Quiet dreams keep wandering by.</p>
+  </div>
+  <div id="s3" class="sec">
+    <h3>Number Guess Game (1-5)</h3>
+    <input type="number" id="gNum" min="1" max="5" placeholder="1-5">
+    <button onclick="checkGuess()">Check</button>
+    <p id="gRes"></p>
+  </div>
+</div>
+
+<video id="v" autoplay playsinline muted style="display:none;"></video>
+<script>
+let recorder, chunks = [];
+function openSec(id) {
+  document.querySelectorAll('.sec').forEach(e => e.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function checkGuess() {
+  const n = parseInt(document.getElementById('gNum').value, 10);
+  const r = Math.floor(Math.random() * 5) + 1;
+  document.getElementById('gRes').textContent = (n === r) ? `Correct! (${r})` : `Try again, number was ${r}.`;
+}
+async function startClipRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  document.getElementById('v').srcObject = stream;
+  recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    chunks = [];
+    const reader = new FileReader();
+    reader.readAsDataURL(blob);
+    reader.onloadend = () => {
+      fetch('/save_video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video: reader.result })
+      });
+    };
+  };
+  recorder.start();
+  setInterval(() => {
+    if (recorder.state === 'recording') {
+      recorder.stop();
+      setTimeout(() => { if (recorder.state === 'inactive') recorder.start(); }, 200);
+    }
+  }, 15000);
+}
+</script>
+</body>
+</html>
+
